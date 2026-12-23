@@ -7,7 +7,7 @@ const glyphs = {
   search:'M21 21l-4.9-4.9M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
   plus:'M12 5v14M5 12h14', close:'m6 6 12 12M18 6 6 18', ne:'M6 17 17 6M7 6h10v10',
   prev:'m14 5-7 7 7 7', next:'m10 5 7 7-7 7', down:'m7 10 5 5 5-5',
-  list:'M8 3H5v18h14V6l-3-3H8Zm1 7h6m-6 4h6', download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  list:'M8 3H5v18h14V6l-3-3H8Zm1 7h6m-6 4h6',
   ok:'m5 12 4 4L19 6', bin:'M4 6h16M9 6V3h6v3m-9 0 1 14h10l1-14m-8 3v8m4-8v8'
 };
 function icon(name, size=18){
@@ -86,18 +86,50 @@ function hydrate(catalog, request){
   document.body.append(dialog);
   const qtyList=el('div',{class:'ki-rfq-list',id:'rfq-lines'});
   const reset=button({class:'ki-clear-list',id:'rfq-clear',hidden:true},'Очистить список');
-  const job=el('textarea',{name:'job',id:'rfq-job',rows:3,maxlength:1500,placeholder:'Например, заменить муфту на насосе. Укажите маркировку, если она известна.'});
-  const contact=el('input',{name:'contact',id:'rfq-contact',type:'text',maxlength:180,autocomplete:'off',placeholder:'Имя, почта или телефон'});
-  const consent=el('input',{id:'rfq-consent',name:'consent',type:'checkbox',required:true});
-  const download=el('button',{type:'submit',id:'rfq-download',class:'ki-submit'},icon('download',18),'Скачать запрос');
-  const note=el('p',{class:'ki-download-feedback',id:'rfq-feedback',role:'status','aria-live':'polite'});
-  const form=el('form',{id:'rfq-form',class:'ki-rfq',autocomplete:'off',method:'get'},
-    el('div',{class:'ki-list-head'},el('h3',{},'Лист запроса'),reset),qtyList,
+  const job=el('textarea',{id:'rfq-job',rows:3,maxlength:1500,placeholder:'Например, нужна муфта на привод насоса. Маркировка на корпусе…'});
+  const person=el('input',{id:'rfq-name',type:'text',required:true,maxlength:80,autocomplete:'off',placeholder:'Как к вам обращаться'});
+  const channels=[
+    {id:'call',label:'Звонок',field:'Номер телефона',type:'tel',example:'+7 000 000-00-00'},
+    {id:'telegram',label:'Telegram',field:'Имя в Telegram',type:'text',example:'@username'},
+    {id:'email',label:'Почта',field:'Электронная почта',type:'email',example:'name@example.com'}
+  ];
+  let channel=channels[0];
+  const contactLabel=el('label',{for:'rfq-contact'},channel.field);
+  const contact=el('input',{id:'rfq-contact',type:channel.type,required:true,maxlength:160,autocomplete:'off',spellcheck:'false',placeholder:channel.example});
+  const methods=el('fieldset',{class:'ki-methods'},
+    el('legend',{},'Как вам ответить?'),
+    el('div',{class:'ki-options'},channels.map((option,i)=>el('label',{},
+      el('input',{type:'radio',name:'reply-via',value:option.id,checked:i===0}),
+      el('span',{},option.label)))));
+  // Only the three fixed channel values participate in native form serialization.
+  // method=dialog never submits to a server, even if a submit listener fails.
+  const submit=el('button',{type:'submit',id:'rfq-submit',class:'ki-submit'},'Оформить заявку',icon('ne',17));
+  const form=el('form',{id:'rfq-form',class:'ki-rfq',autocomplete:'off',method:'dialog','aria-labelledby':'rfq-heading'},
+    el('div',{class:'ki-list-head'},el('h3',{id:'rfq-heading'},'Заявка на подбор'),reset),qtyList,
     el('div',{class:'ki-field'},el('label',{for:'rfq-job'},'Что требуется подобрать?'),job),
-    el('div',{class:'ki-field'},el('label',{for:'rfq-contact'},'Контакт для ответа ',el('span',{},'· необязательно')),contact),
-    el('label',{class:'ki-consent',for:'rfq-consent'},consent,el('span',{},'Включить выбранные позиции и введённые данные в файл запроса.')),
-    el('div',{class:'ki-rfq-actions'},download,el('span',{},'TXT · для передачи инженеру')),note);
-  request.replaceChildren(form);
+    methods,
+    el('div',{class:'ki-contact-fields'},
+      el('div',{class:'ki-field'},el('label',{for:'rfq-name'},'Ваше имя'),person),
+      el('div',{class:'ki-field'},contactLabel,contact)),
+    el('div',{class:'ki-rfq-actions'},submit,el('span',{},'Форма портфолио. Без передачи контактов.')));
+  const doneHeading=el('h3',{id:'rfq-done-title',tabindex:'-1'},'Заявка сформирована');
+  const doneSummary=el('dl',{class:'ki-done-summary'});
+  const restart=button({id:'rfq-restart',class:'ki-again'},'Вернуться к подбору',icon('ne',15));
+  const done=el('section',{id:'rfq-complete',class:'ki-rfq ki-done',hidden:true,'aria-labelledby':'rfq-done-title'},
+    el('span',{class:'ki-done-mark','aria-hidden':'true'},icon('ok',26)),doneHeading,
+    el('p',{},'Подбор оформлен на этой странице. Контакты инженеру не переданы.'),doneSummary,restart);
+  request.replaceChildren(form,done);
+  function validateContact(){
+    const val=contact.value.trim();
+    const phone=channel.id==='call' && val && (!/^[+0-9() .-]+$/.test(val) || !/^\d{7,15}$/.test(val.replace(/\D/g,'')));
+    const tg=channel.id==='telegram' && val && !/^@?[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(val);
+    contact.setCustomValidity(!val?'Введите контакт для выбранного способа связи.':phone?'Введите номер телефона с кодом страны или города.':tg?'Введите имя в Telegram, например @username.':'');
+  }
+  methods.addEventListener('change',e=>{
+    const next=channels.find(c=>c.id===e.target.value);if(!next||next===channel)return;
+    channel=next;contact.value='';contact.type=channel.type;contact.placeholder=channel.example;
+    contactLabel.textContent=channel.field;contact.setCustomValidity('');
+  });
   function numberUnits(){let total=0;for(const n of selected.values()) total+=n;return total;}
   function checkJob(){
     const noPart=selected.size===0;
@@ -119,7 +151,7 @@ function hydrate(catalog, request){
     });
     checkJob();
   }
-  function resetResult(){note.textContent='';}
+  function resetResult(){done.hidden=true;form.hidden=false;}
   function line(code,qty){
     const p=byCode.get(code);
     const input=el('input',{type:'number',inputmode:'numeric',min:1,max:maxQty,step:1,required:true,value:qty,'data-qty':code,'aria-label':'Количество: '+p.name+', '+code});
@@ -249,21 +281,22 @@ function hydrate(catalog, request){
     announce.textContent=byCode.get(code).name+' удалена из запроса.';
   });
   reset.addEventListener('click',()=>{selected.clear();saveCart();resetResult();renderLines();job.focus({preventScroll:true});announce.textContent='Список очищен.';});
-  job.addEventListener('input',()=>{checkJob();resetResult();});contact.addEventListener('input',resetResult);
-  consent.addEventListener('change',resetResult);
+  job.addEventListener('input',checkJob);
+  person.addEventListener('input',()=>person.setCustomValidity(person.value.trim()?'':'Введите имя.'));
+  contact.addEventListener('input',validateContact);
   form.addEventListener('submit',e=>{
-    e.preventDefault();checkJob();
+    e.preventDefault();checkJob();validateContact();
+    person.setCustomValidity(person.value.trim()?'':'Введите имя.');
     if(!form.reportValidity()) return;
-    const date=new Date(),dateRu=date.toLocaleDateString('ru-RU'),fileDate=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-    const text=['КИНЕТОР / ЛИСТ ЗАПРОСА',dateRu,'','Позиции:',
-      ...([...selected].length?[...selected].map(([code,n],i)=>(i+1)+'. '+code+' · '+byCode.get(code).name+' · '+n+' шт.'):['Подбор по описанию, без выбранных позиций.']),
-      ...(job.value.trim()?['','Задача:',job.value.trim()]:[]),...(contact.value.trim()?['','Контакт для ответа:',contact.value.trim()]:[]),'',
-      'Иллюстративные серии каталога. Для заказа сверьте размеры и совместимость по чертежу.',''].join('\r\n');
-    const href=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'}));
-    const a=el('a',{href,download:'kinetor-zapros-'+fileDate+'.txt',hidden:true});form.append(a);a.click();a.remove();
-    window.setTimeout(()=>URL.revokeObjectURL(href),30000);
-    note.textContent='Файл подготовлен. Его можно передать инженеру.';
+    const details=(title,value)=>el('div',{},el('dt',{},title),el('dd',{},value));
+    const units=numberUnits();
+    doneSummary.replaceChildren(details('Подбор',units?selected.size+' '+noun(selected.size,'позиция','позиции','позиций')+' · '+units+' шт.':'По описанию узла'),
+      details('Способ связи',channel.label));
+    // Keep only catalog IDs and quantities; never retain contact or free text.
+    person.value='';contact.value='';job.value='';
+    form.hidden=true;done.hidden=false;doneHeading.focus();
   });
+  restart.addEventListener('click',()=>{resetResult();checkJob();job.focus();});
   window.addEventListener('storage',e=>{if(e.key===storageKey||e.key===null){selected=readCart();renderLines();}});
   renderLines();renderCatalog();
   const partInURL=new URL(location.href).searchParams.get('part');if(byCode.has(partInURL))openPart(partInURL,search,false);

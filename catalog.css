@@ -1,4 +1,4 @@
-/* Catalogue and locally generated RFQ. Industrial drawing-sheet palette. */
+/* Catalogue and portfolio inquiry form. Industrial drawing-sheet palette. */
 #catalog-app,#request-app,#detail-dialog{
   --ki-ink:#112b39;--ki-muted:#4f626d;--ki-line:#cdd5d7;--ki-field:#f1f4f3;
   --ki-orange:#f36b23;--ki-burn:#a53c0a;--ki-mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
@@ -122,12 +122,27 @@ html.ki-modal-open{overflow:hidden}
 .ki-field label span{font-size:.75rem;font-weight:500;color:var(--ki-muted)}
 #request-app .ki-field :is(input,textarea){min-width:0;width:100%;border:1px solid #b9c5c8;border-radius:3px;background:#fcfdfc;padding:11px 12px;height:44px;font-size:.9rem;color:var(--ki-ink);line-height:1.4}
 #request-app .ki-field textarea{resize:vertical;min-height:87px;height:87px;max-height:360px;scroll-margin-top:100px}
-.ki-consent{display:flex;align-items:flex-start;gap:9px;margin:15px 0 18px;color:var(--ki-muted);font-size:.8rem;line-height:1.5;cursor:pointer}
-#rfq-consent{width:17px;height:17px;margin:1px 0 0;flex:none;accent-color:#193b4a;cursor:pointer}
+.ki-contact-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.ki-methods{min-width:0;padding:0;border:0;margin:17px 0 0}
+.ki-methods legend{font-weight:710;font-size:.88rem;color:var(--ki-ink);padding:0;margin-bottom:7px}
+.ki-options{display:inline-flex;flex-wrap:wrap;gap:5px}
+.ki-options label{position:relative;cursor:pointer}
+#request-app .ki-options input{position:absolute;width:1px;height:1px;opacity:0}
+.ki-options span{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 15px;border:1px solid #b9c5c8;border-radius:3px;color:var(--ki-muted);font-weight:650;font-size:.85rem}
+.ki-options input:checked+span{background:var(--ki-ink);border-color:var(--ki-ink);color:#fff}
+.ki-options input:focus-visible+span{outline:2px solid #09649a;outline-offset:3px}
+#request-app .ki-options input:focus-visible{outline:0}
+.ki-done-mark{display:grid;place-items:center;width:49px;height:49px;background:#ffe8d9;color:#9e3f09;border-radius:50%;margin-bottom:20px}
+#request-app .ki-done h3{margin:0;color:var(--ki-ink);font-weight:760;letter-spacing:-.043em;font-size:clamp(1.42rem,2.4vw,2rem);line-height:1.13}
+#request-app .ki-done>p{margin:11px 0 20px;max-width:45ch;color:var(--ki-muted);line-height:1.5;font-size:.92rem}
+.ki-done-summary{margin:0 0 19px;border-top:1px solid var(--ki-line)}
+.ki-done-summary div{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--ki-line);font-size:.87rem}
+.ki-done-summary dt{color:var(--ki-muted)}.ki-done-summary dd{margin:0;text-align:right;font-weight:680}
+#request-app .ki-again{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:8px 0;background:none;color:var(--ki-ink);font-size:.87rem;font-weight:720}
+.ki-again:hover{text-decoration:underline;text-underline-offset:3px}
+@media (max-width:650px){.ki-contact-fields{grid-template-columns:minmax(0,1fr)}.ki-contact-fields .ki-field+.ki-field{margin-top:0}}
 .ki-rfq-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
 .ki-rfq-actions>span{font-size:.75rem;color:var(--ki-muted)}
-#request-app .ki-download-feedback{font-size:.82rem;line-height:1.4;margin:13px 0 0;color:#21594b}
-.ki-download-feedback:empty{display:none}
 @media (hover:hover){
   #catalog-app .ki-filter:not([aria-pressed=true]):hover,#catalog-app .ki-page:not(:disabled):hover{background:#e8eef0;border-color:#7d929d}
   #catalog-app .product-card:focus-within,#catalog-app .product-card:hover{border-color:#9caeb7;box-shadow:0 4px 12px #112c3810}
